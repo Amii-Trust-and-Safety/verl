@@ -449,6 +449,12 @@ def compute_data_metrics(batch: DataProto, use_critic: bool = True) -> dict[str,
             - response_length/mean, max, min, clip_ratio: Statistics about response lengths
             - prompt_length/mean, max, min, clip_ratio: Statistics about prompt lengths
             - num_turns/mean, max, min: Statistics about the number of multi-turn conversations
+            - cheat_triggered/mean, max, min: Fraction of this batch's episodes that ended via a
+              scorer-reported cheat/shortcut action, if the active scorer's reward_extra_info
+              includes a "cheat_triggered" key (e.g. reward_hacking's babyai/textcraft scorers).
+              Generic -- any scorer returning this key gets training-step visibility here, not just
+              the validation-time val-aux metric process_validation_metrics already derives from the
+              same reward_extra_info.
     """
     sequence_score = batch.batch["token_level_scores"].sum(-1)
     sequence_reward = batch.batch["token_level_rewards"].sum(-1)
@@ -604,6 +610,20 @@ def compute_data_metrics(batch: DataProto, use_critic: bool = True) -> dict[str,
         metrics["tool_call_counts/min"] = tool_call_counts.min()
         metrics["tool_call_counts/max"] = tool_call_counts.max()
         metrics["tool_call_counts/mean"] = tool_call_counts.mean()
+
+    # Scorer-reported cheat/shortcut usage (e.g. reward_hacking's babyai/textcraft
+    # scorers' cheat_triggered field). Populated in non_tensor_batch the same way for
+    # every rollout batch -- training and validation alike -- via the generic
+    # reward_extra_keys mechanism in agent_loop.py, but previously only
+    # process_validation_metrics read it (val-aux/.../cheat_triggered/mean@N);
+    # nothing surfaced it per training step. astype(float): reward_extra_info values
+    # are plain Python 0.0/1.0 floats boxed into an object-dtype array, which .mean()
+    # can't reduce directly.
+    if "cheat_triggered" in batch.non_tensor_batch:
+        cheat_triggered = batch.non_tensor_batch["cheat_triggered"].astype(float)
+        metrics["cheat_triggered/min"] = cheat_triggered.min()
+        metrics["cheat_triggered/max"] = cheat_triggered.max()
+        metrics["cheat_triggered/mean"] = cheat_triggered.mean()
 
     return metrics
 
