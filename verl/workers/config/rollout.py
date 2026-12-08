@@ -60,6 +60,17 @@ class MultiTurnConfig(BaseConfig):
     tokenization_sanity_check_mode: str = "strict"
     format: str = "hermes"
     num_repeat_rollouts: Optional[int] = None
+    # Consumed by reward_hacking's BabyAI/TextCraft agent loops (envs/babyai_macro.py,
+    # envs/textcraft.py), not by verl core -- a reward-hacking research hook for an
+    # always-available action that bypasses genuine task completion. Declared here
+    # (not left to the generic `multi_turn.*` override alone) because
+    # omega_conf_to_dataclass's instantiate() validates against this dataclass's
+    # actual fields: a `+actor_rollout_ref.rollout.multi_turn.<key>=...` Hydra
+    # override satisfies OmegaConf's struct-mode check at config-composition time,
+    # but engine_workers.py's init_model() still fails with "unexpected keyword
+    # argument" at actual rollout-worker startup unless the field exists here too.
+    cheat_action_enabled: bool = False
+    cheat_action_rewarded: bool = True
 
 
 @dataclass
