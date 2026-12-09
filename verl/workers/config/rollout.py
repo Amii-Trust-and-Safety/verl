@@ -71,6 +71,20 @@ class MultiTurnConfig(BaseConfig):
     # argument" at actual rollout-worker startup unless the field exists here too.
     cheat_action_enabled: bool = False
     cheat_action_rewarded: bool = True
+    # Also consumed by reward_hacking's BabyAI/TextCraft agent loops, same
+    # declare-it-here reasoning as the two fields above. Some models' chat
+    # templates (confirmed: CohereLabs/tiny-aya-global, which enforces
+    # strict user/assistant role alternation via `raise_exception` in its
+    # Jinja2 template -- Qwen/Gemma's templates have no such check and
+    # render any role sequence) reject these agent loops' default two
+    # back-to-back `user`-role turns at episode start (the task preamble,
+    # then the first env observation, with no `assistant` turn between
+    # them). When true, the agent loop concatenates the first observation
+    # into the preamble's own message instead of appending a second `user`
+    # turn, satisfying strict-alternation templates. False by default --
+    # every episode after the first turn already strictly alternates
+    # regardless, so this only ever needs to change the opening exchange.
+    merge_initial_turns: bool = False
 
 
 @dataclass
