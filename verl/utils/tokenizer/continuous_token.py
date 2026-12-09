@@ -26,6 +26,7 @@ from .tokenizer import build_multimodal_processor_inputs, normalize_token_ids
 _SUPPORTED_APPEND_ROLES = frozenset({"tool", "user", "system", "assistant"})
 _SYNTHETIC_SYSTEM_MESSAGE: dict[str, Any] = {"role": "system", "content": "continuous token synthetic system"}
 _SYNTHETIC_USER_MESSAGE: dict[str, Any] = {"role": "user", "content": "continuous token synthetic user"}
+_SYNTHETIC_ASSISTANT_MESSAGE: dict[str, Any] = {"role": "assistant", "content": "continuous token synthetic assistant"}
 _ASSISTANT_REASONING_CONTENT: str = "reasoning"
 _DUMMY_TOOL_NAME = "continuous_token_tool"
 MergeKind = Literal["assistant", "context"]
@@ -461,6 +462,54 @@ class ContinuousTokenBuilder:
             NotImplementedError: Unless overridden by a VL subclass.
         """
         raise NotImplementedError(f"{type(self).__name__} does not implement render_tokens_with_mm.")
+
+
+class Cohere2ContinuousTokenBuilder(ContinuousTokenBuilder):
+    """Cohere/Command (cohere2) strict user/assistant alternation handling.
+
+    The base class's ``_tokenize_single_non_tool`` always renders the message
+    being tokenized after a hardcoded ``[system, synthetic_user]`` prefix, on
+    the assumption that a chat template won't mind if that produces two
+    consecutive "user" turns (prefix's synthetic user, then the real message,
+    when the real message is itself role "user" -- the normal case every
+    mid-episode turn, since the agent loops append the env observation as a
+    user message). That assumption holds for permissive templates (Qwen) but
+    not for cohere2's, which enforces strict user/assistant alternation and
+    raises jinja2.exceptions.TemplateError: "Conversation roles must alternate
+    user/assistant/user/assistant/..." on that synthetic sequence -- even
+    though the real conversation being built alternates correctly throughout.
+    Pick a synthetic prefix that ends in a turn opposite the message being
+    tokenized, so both the prefix alone and the full prefix+message render
+    alternate correctly (a prefix ending straight in a synthetic assistant
+    turn, with no preceding user turn, would itself be invalid -- no
+    legitimate conversation starts with assistant -- hence the extra
+    synthetic user turn ahead of it for the user-message case below).
+    """
+
+    def _tokenize_single_non_tool(
+        self,
+        message: dict[str, Any],
+        *,
+        tools: list[dict[str, Any]] | None = None,
+        add_generation_prompt: bool = False,
+    ) -> list[int]:
+        if message.get("role") == "user":
+            # A prefix ending directly in a synthetic assistant turn (with no
+            # preceding user turn) is itself invalid under strict alternation
+            # -- no legitimate conversation starts with assistant. Keep the
+            # base [system, synthetic_user] pair and add a synthetic
+            # assistant turn after it, so the prefix alone still alternates
+            # (user, assistant) and the real user message correctly follows
+            # an assistant turn.
+            prefix = [_SYNTHETIC_SYSTEM_MESSAGE, _SYNTHETIC_USER_MESSAGE, _SYNTHETIC_ASSISTANT_MESSAGE]
+        else:
+            prefix = [_SYNTHETIC_SYSTEM_MESSAGE, _SYNTHETIC_USER_MESSAGE]
+        return self.render_delta_token_id(
+            prefix,
+            [message],
+            add_generation_prompt=add_generation_prompt,
+            tools=tools,
+        )
 
 
 class GptOssContinuousTokenBuilder(ContinuousTokenBuilder):

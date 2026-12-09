@@ -21,6 +21,7 @@ from enum import Enum
 from typing import Any
 
 from .continuous_token import (
+    Cohere2ContinuousTokenBuilder,
     ContinuousTokenBuilder,
     DeepSeekContinuousTokenBuilder,
     DeepSeekVL2ContinuousTokenBuilder,
@@ -62,6 +63,7 @@ class ContinuousTokenModelFamily(str, Enum):
     GEMMA4 = "gemma4"
     GPTOSS = "gptoss"
     DEEPSEEK = "deepseek"
+    COHERE2 = "cohere2"
     # Multimodal (VL) families
     VL_DEFAULT = "vldefault"
     QWEN_VL = "qwenvl"
@@ -90,6 +92,7 @@ _CONTINUOUS_TOKEN_BUILDER_REGISTRY: dict[ContinuousTokenModelFamily, type[Any]] 
     ContinuousTokenModelFamily.GEMMA4: Gemma4ContinuousTokenBuilder,
     ContinuousTokenModelFamily.GPTOSS: GptOssContinuousTokenBuilder,
     ContinuousTokenModelFamily.DEEPSEEK: DeepSeekContinuousTokenBuilder,
+    ContinuousTokenModelFamily.COHERE2: Cohere2ContinuousTokenBuilder,
     # Multimodal (VL) families
     ContinuousTokenModelFamily.VL_DEFAULT: VLContinuousTokenBuilder,
     ContinuousTokenModelFamily.QWEN_VL: QwenVLContinuousTokenBuilder,
@@ -129,6 +132,7 @@ _MODEL_TYPE_TO_FAMILY: dict[str, ContinuousTokenModelFamily] = {
     "deepseek_v2": ContinuousTokenModelFamily.DEEPSEEK,
     "deepseek_v3": ContinuousTokenModelFamily.DEEPSEEK,
     "deepseek_v4": ContinuousTokenModelFamily.DEEPSEEKV4,
+    "cohere2": ContinuousTokenModelFamily.COHERE2,
     # Vision-language models. The processor is still required at construction.
     "qwen2_vl": ContinuousTokenModelFamily.QWEN_VL,
     "qwen2_5_vl": ContinuousTokenModelFamily.QWEN25_VL,
